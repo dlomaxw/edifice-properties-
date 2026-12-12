@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import { HOMEOWNERSHIP_FAQ_KEY, parseHomeownershipFaq } from '@/lib/homeownershipFaq';
 import { db } from '@/lib/db';
 import { verifyJWT } from '@/lib/jwt';
 
@@ -38,6 +39,19 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json(); // key-value pairs
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ detail: 'Invalid settings payload' }, { status: 400 });
+    }
+    if (Object.hasOwn(body, HOMEOWNERSHIP_FAQ_KEY)) {
+      if (!['super_admin', 'admin', 'ceo', 'manager', 'marketing'].includes(admin.role)) {
+        return NextResponse.json({ detail: 'You do not have permission to edit the FAQ' }, { status: 403 });
+      }
+      const faq = parseHomeownershipFaq(body[HOMEOWNERSHIP_FAQ_KEY]);
+      if (!faq) {
+        return NextResponse.json({ detail: 'Complete all FAQ fields before saving' }, { status: 400 });
+      }
+      body[HOMEOWNERSHIP_FAQ_KEY] = JSON.stringify(faq);
+    }
 
     const updates = Object.entries(body).map(([key, value]) => {
       return db.setting.upsert({

@@ -1,3 +1,5 @@
+import { db } from '@/lib/db';
+import { DEFAULT_HOMEOWNERSHIP_FAQ, HOMEOWNERSHIP_FAQ_KEY, parseHomeownershipFaq } from '@/lib/homeownershipFaq';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import StickyCTAs from '@/components/layout/StickyCTAs';
@@ -21,41 +23,16 @@ export const metadata = {
   },
 };
 
-export default function HomeownershipGuidePage() {
-  const faqs = [
-    {
-      q: 'What is covered under the warranty?',
-      a: 'Our comprehensive warranty covers structural defects, major building systems (plumbing, electrical, HVAC), and workmanship issues for a period of 12 months from handover. This includes foundation, walls, roof, windows, doors, and all installed fixtures. Cosmetic issues and normal wear and tear are not covered.',
-    },
-    {
-      q: 'How do I report maintenance issues?',
-      a: 'Contact our property management team via phone, email, or through our online portal. For emergencies (water leaks, electrical failures, security issues), call our 24/7 hotline. For non-urgent matters, submit a maintenance request through your homeowner portal, and we\'ll respond within 48 hours.',
-    },
-    {
-      q: 'What are the monthly service charges?',
-      a: 'Service charges cover common area maintenance, security, landscaping, waste management, and shared utilities. Charges vary by property size and development but typically range from 2-4% of the property value annually, billed monthly. Detailed breakdowns are provided in your homeowner agreement.',
-    },
-    {
-      q: 'Can I make modifications to my property?',
-      a: 'Minor interior modifications (painting, fixtures, flooring) are generally permitted. Major structural changes, exterior modifications, or changes affecting common areas require written approval from property management. Submit modification requests with detailed plans for review.',
-    },
-    {
-      q: 'What insurance do I need?',
-      a: 'We recommend comprehensive home insurance covering building structure, contents, liability, and natural disasters. The development maintains master insurance for common areas and building exteriors. Individual unit owners should insure their interiors, belongings, and personal liability.',
-    },
-    {
-      q: 'How do I transfer or sell my property?',
-      a: 'Contact our sales team to initiate the transfer process. You\'ll need to clear all outstanding service charges, obtain a clearance certificate, and complete legal documentation. We can assist with finding buyers and connecting you with legal professionals for the transfer process.',
-    },
-    {
-      q: 'What about property management and security?',
-      a: 'All Edifice Properties developments have professional property management and 24/7 security. This includes CCTV surveillance, access control, security personnel, and regular patrols. Property management handles maintenance coordination, vendor management, and community administration.',
-    },
-    {
-      q: 'Are there community rules and regulations?',
-      a: 'Yes, each development has community guidelines covering noise levels, parking, pet policies, waste disposal, and use of common facilities. These rules ensure a harmonious living environment for all residents.',
-    },
-  ];
+export const dynamic = 'force-dynamic';
+
+export default async function HomeownershipGuidePage() {
+  let faq = DEFAULT_HOMEOWNERSHIP_FAQ;
+  try {
+    const setting = await db.setting.findUnique({ where: { key: HOMEOWNERSHIP_FAQ_KEY } });
+    faq = parseHomeownershipFaq(setting?.value) ?? DEFAULT_HOMEOWNERSHIP_FAQ;
+  } catch (error) {
+    console.error('Could not load Homeownership Guide FAQ', error);
+  }
 
   const maintenanceCategories = [
     {
@@ -145,20 +122,20 @@ export default function HomeownershipGuidePage() {
         <div className="max-w-7xl mx-auto px-6">
           <div className="max-w-3xl mb-16">
             <span className="text-xs uppercase tracking-[0.25em] text-[#dfc28c] font-bold">
-              FAQ
+              {faq.label}
             </span>
             <h2 className="text-3xl md:text-4xl font-heading font-bold text-[#0a192f] tracking-tight mt-2">
-              Common Queries
+              {faq.title}
             </h2>
             <p className="text-zinc-500 text-sm mt-4">
-              Find instant answers to general questions regarding warranties, maintenance, modifications, and community guidelines.
+              {faq.intro}
             </p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {faqs.map((faq) => (
+            {faq.entries.map((entry, index) => (
               <div 
-                key={faq.q} 
+                key={index} 
                 className="bg-white border border-black/5 p-8 rounded-3xl shadow-sm flex flex-col gap-3"
               >
                 <div className="flex gap-3 items-start">
@@ -166,11 +143,11 @@ export default function HomeownershipGuidePage() {
                     <HelpCircle size={16} />
                   </div>
                   <h3 className="font-heading font-bold text-base text-[#0a192f] leading-snug">
-                    {faq.q}
+                    {entry.q}
                   </h3>
                 </div>
                 <p className="text-xs text-zinc-500 leading-relaxed pl-11">
-                  {faq.a}
+                  {entry.a}
                 </p>
               </div>
             ))}

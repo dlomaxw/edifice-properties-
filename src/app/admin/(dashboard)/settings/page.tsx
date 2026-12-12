@@ -7,6 +7,7 @@ import {
   Phone, Mail, MapPin, Play, Globe, MessageSquare, 
   Sparkles, Users, Award, BookOpen, Film 
 } from 'lucide-react';
+import { DEFAULT_HOMEOWNERSHIP_FAQ, HOMEOWNERSHIP_FAQ_KEY, parseHomeownershipFaq } from '@/lib/homeownershipFaq';
 import ImageUploader from '@/components/admin/ImageUploader';
 import HeroSlidesEditor from '@/components/admin/HeroSlidesEditor';
 import {
@@ -23,9 +24,12 @@ function SettingsContent() {
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [activeTab, setActiveTab] = useState('branding');
+  const [faq, setFaq] = useState(DEFAULT_HOMEOWNERSHIP_FAQ);
+  const changeFaqEntry = (index: number, field: 'q' | 'a', value: string) =>
+    setFaq((s) => ({ ...s, entries: s.entries.map((entry, i) => i === index ? { ...entry, [field]: value } : entry) }));
 
   useEffect(() => {
-    if (tabParam && ['branding', 'hero', 'contacts', 'homepage', 'leadership', 'testimonials', 'about'].includes(tabParam)) {
+    if (tabParam && ['branding', 'hero', 'contacts', 'homepage', 'leadership', 'testimonials', 'about', 'homeownership'].includes(tabParam)) {
       setActiveTab(tabParam);
     }
   }, [tabParam]);
@@ -156,6 +160,7 @@ function SettingsContent() {
         
         if (json.success && json.data) {
           const s = json.data;
+          setFaq(parseHomeownershipFaq(s[HOMEOWNERSHIP_FAQ_KEY]) ?? DEFAULT_HOMEOWNERSHIP_FAQ);
           // Hero slider (prefilled with whatever the homepage shows right now)
           const featuredSlides = slidesFromProperties(properties);
           setAutoHeroSlides(featuredSlides.length > 0 ? featuredSlides : DEFAULT_HERO_SLIDES);
@@ -282,7 +287,14 @@ function SettingsContent() {
     setSuccessMsg('');
     setErrorMsg('');
 
-    const payload = {
+    const faqValue = JSON.stringify(faq);
+    if (activeTab === 'homeownership' && !parseHomeownershipFaq(faqValue)) {
+      setErrorMsg('Fill in each FAQ field before saving.');
+      setSaving(false);
+      return;
+    }
+
+    const payload = activeTab === 'homeownership' ? { [HOMEOWNERSHIP_FAQ_KEY]: faqValue } : {
       site_logo_url: siteLogoUrl,
       map_iframe_url: mapIframeUrl,
       phone_primary: phonePrimary,
@@ -380,7 +392,10 @@ function SettingsContent() {
         body: JSON.stringify(payload),
       });
 
-      if (!res.ok) throw new Error('Failed to save settings');
+      if (!res.ok) {
+        const error = await res.json().catch(() => null);
+        throw new Error(error?.detail || 'Failed to save settings');
+      }
       const json = await res.json();
       
       if (json.success) {
@@ -402,6 +417,7 @@ function SettingsContent() {
     { id: 'leadership', label: 'Leadership & Video', icon: Users },
     { id: 'testimonials', label: 'Testimonials', icon: MessageSquare },
     { id: 'about', label: 'About Us Page', icon: Award },
+    { id: 'homeownership', label: 'Homeownership FAQ', icon: BookOpen },
   ];
 
   return (
@@ -966,6 +982,42 @@ function SettingsContent() {
             )}
 
             {/* TAB 6: ABOUT US PAGE */}
+            {activeTab === 'homeownership' && (
+              <div className="flex flex-col gap-5">
+                <h2 className="font-heading text-lg font-bold">Homeownership Guide: Common Queries</h2>
+                <p className="text-sm text-zinc-400">These fields control the public FAQ section only.</p>
+                {(['label', 'title', 'intro'] as const).map((field) => (
+                  <label key={field} className="flex flex-col gap-2 text-sm">
+                    {{ label: 'Section label', title: 'Heading', intro: 'Introductory text' }[field]}
+                    <textarea required rows={field === 'intro' ? 3 : 1} maxLength={{ label: 80, title: 120, intro: 1000 }[field]} value={faq[field]}
+                      onChange={(event) => { const value = event.target.value; setFaq((s) => ({ ...s, [field]: value })); }}
+                      className="rounded-xl bg-zinc-900 border border-white/10 p-3" />
+                  </label>
+                ))}
+                {faq.entries.map((entry, index) => (
+                  <fieldset key={index} className="flex flex-col gap-3 rounded-2xl border border-white/10 p-4">
+                    <legend className="px-2 text-sm font-semibold">Query {index + 1}</legend>
+                    <label className="flex flex-col gap-2 text-sm">
+                      Question
+                      <input required maxLength={240} value={entry.q} onChange={(event) => changeFaqEntry(index, 'q', event.target.value)}
+                        className="rounded-xl bg-zinc-900 border border-white/10 p-3" />
+                    </label>
+                    <label className="flex flex-col gap-2 text-sm">
+                      Answer
+                      <textarea required maxLength={4000} rows={3} value={entry.a} onChange={(event) => changeFaqEntry(index, 'a', event.target.value)}
+                        className="rounded-xl bg-zinc-900 border border-white/10 p-3" />
+                    </label>
+                    <button type="button" disabled={faq.entries.length <= 1}
+                      onClick={() => setFaq((s) => ({ ...s, entries: s.entries.filter((_, i) => i !== index) }))}
+                      className="self-start text-sm text-red-300 disabled:opacity-40">Remove query</button>
+                  </fieldset>
+                ))}
+                <button type="button" disabled={faq.entries.length >= 24}
+                  onClick={() => setFaq((s) => ({ ...s, entries: [...s.entries, { q: '', a: '' }] }))}
+                  className="self-start rounded-xl border border-white/10 px-4 py-2 text-sm text-[#dfc28c] disabled:opacity-40">Add query</button>
+              </div>
+            )}
+
             {activeTab === 'about' && (
               <div className="flex flex-col gap-8">
                 

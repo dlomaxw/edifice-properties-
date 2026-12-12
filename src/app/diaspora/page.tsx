@@ -248,7 +248,9 @@ export default async function DiasporaPage() {
                     <p className="text-xs text-white/60 mt-2 line-clamp-2">{prop.description}</p>
                   </div>
                   <div className="flex items-center justify-between border-t border-white/10 pt-4">
-                    <span className="text-xs font-bold text-[#dfc28c]">Starting from ${prop.startingPrice.toLocaleString()}</span>
+                    <span className="text-xs font-bold text-[#dfc28c]">Starting from {prop.currency === 'UGX'
+                        ? `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(prop.startingPrice)} UGX`
+                        : `${prop.startingPrice.toLocaleString()}`}</span>
                     <Link
                       href={`/properties/${prop.slug}`}
                       className="px-4 py-2 bg-white/10 hover:bg-[#dfc28c] hover:text-[#020c1b] rounded-full text-xs font-bold transition-all"
